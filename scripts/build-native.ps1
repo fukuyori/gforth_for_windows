@@ -1,6 +1,9 @@
 param(
     [string]$Compiler = "C:\Program Files\LLVM\bin\clang.exe",
     [string]$Arch = "amd64",
+    # Optimization level of the C sources (compat/win32/math always uses O2).
+    [ValidateSet("O0", "O1", "O2", "O3")]
+    [string]$Optimize = "O2",
     [string]$BootstrapExe,
     [string]$BootstrapImage,
     [string]$BootstrapPrimSpec,
@@ -693,7 +696,13 @@ function Invoke-Compile {
         "-D_WIN32_WINNT=0x0601",
         "-Icompat/win32/include",
         "-Iengine",
-        "-Iarch/$Arch"
+        "-Iarch/$Arch",
+        "-$Optimize",
+        # As in upstream's configure.ac: the engine relies on wrapping signed
+        # arithmetic and on accessing cells through pointers of other types.
+        "-fwrapv",
+        "-fno-strict-aliasing",
+        "-fno-delete-null-pointer-checks"
     )
     $args += $ExtraArgs
 

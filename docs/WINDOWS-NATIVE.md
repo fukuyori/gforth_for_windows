@@ -40,6 +40,9 @@ tree.  The fork installed under `%LOCALAPPDATA%\Programs\Gforth` is deliberately
 not selected because its compact image cannot host `prims2x.fs` or the cross
 compiler.
 
+The C sources are compiled with `-O2`.  Pass `-Optimize O0` (or `O1`, `O3`) to
+choose another level, e.g. for debugging the engine.
+
 To explicitly prevent use of any bootstrap Gforth:
 
 ```powershell
