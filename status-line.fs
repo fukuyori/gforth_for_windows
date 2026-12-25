@@ -55,6 +55,10 @@ status-has-restore-cursor? and
 status-has-erase-display? and
 Constant status-terminal-ready?
 
+[IFUNDEF] write-at-once \ history.fs
+    ' execute Alias write-at-once ( i*x xt -- j*x )
+[THEN]
+
 [IFUNDEF] is-color-terminal?
     0 Constant is-color-terminal?
 [THEN]
@@ -165,7 +169,7 @@ Constant status-terminal-ready?
 
     : .status-line ( -- )
 	{ | w^ status$ }
-	status$ ['] (.status-line) catch  status$ $free
+	status$ [: ['] (.status-line) write-at-once ;] catch  status$ $free
 	dup IF  -status  THEN  throw ;
 
     : +status ( -- ) \ gforth
@@ -175,7 +179,7 @@ Constant status-terminal-ready?
     \ The terminal size changed (k-winch): rebuild the bar for the new width
     \ and redraw it at the new bottom row.  On Windows the engine detects the
     \ change by polling the console (engine/io.c).
-    : status-winch ( -- )
+    : (status-winch) ( -- )
 	{ | w^ status$ }
 	status-offset 0= IF  EXIT  THEN
 	\ The terminal re-wraps the screen on a resize, so old copies of the bar can
@@ -185,6 +189,8 @@ Constant status-terminal-ready?
 	status$ ['] (.status-line) catch dup IF  nip  THEN
 	IF  -status  THEN
 	status$ $free ;
+    : status-winch ( -- )
+	['] (status-winch) write-at-once ;
 
     [IFDEF] win-winch-hook
 	' status-winch is win-winch-hook

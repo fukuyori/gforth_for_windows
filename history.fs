@@ -258,6 +258,30 @@ require utf-8.fs
 
 synonym setstring-color info-color
 
+\ The terminal output is unbuffered, so a redraw consists of many writes, and
+\ a terminal that repaints between them flickers (the cursor jumps to the
+\ start of the line and back).  Collect a redraw and write it at once.
+
+#10 Constant output-methods#
+Create redraw-out  here cell+ , output-methods# cells allot
+
+: write-at-once ( i*x xt -- j*x ) \ gforth-internal
+    \G Execute @i{xt}, collect its terminal output, and write it with a
+    \G single @code{type}.
+    op-vector @ redraw-out cell+ = IF  execute  EXIT  THEN \ already collecting
+    \ same device as now, except that TYPE and EMIT append to a string
+    op-vector @ cell- @ redraw-out cell+ output-methods# cells move
+    ['] $type redraw-out cell+ !  ['] $emit redraw-out 2 cells + !
+    op-vector @ $execstr-ptr @ 0 { oldout oldstr w^ redraw$ }
+    redraw$ $execstr-ptr !  redraw-out cell+ op-vector !
+    catch
+    oldout op-vector !  oldstr $execstr-ptr !
+    \ Windows' C runtime writes the last byte of an odd-sized string separately;
+    \ pad with "autowrap on", which is the normal state
+    redraw$ $@len 1 and IF  s\" \e[?7h" redraw$ $+!  THEN
+    redraw$ $@ type  redraw$ $free
+    throw ;
+
 \ retype an edited line: this is generic, every word should use edit-update
 \ and nothing else to redraw the edited string
 
@@ -295,12 +319,14 @@ synonym setstring-color info-color
     dup fourth = IF
 	2dup get-width+ edit-curpos !  EXIT  THEN
     .all-rest ;
-: xedit-update ( span addr pos1 -- span addr pos1 )
-    \ word to update the editor display
+: (xedit-update) ( span addr pos1 -- span addr pos1 )
     .resizeline .all
     edit-linew @ 1+ screenw @ / 0> IF
 	2>r 2>r .status 2r> 2r> .all-rest
     ELSE  .rest  THEN ;
+: xedit-update ( span addr pos1 -- span addr pos1 )
+    \ word to update the editor display
+    ['] (xedit-update) write-at-once ;
 
 : xhide ( max span addr pos1 -- max span addr pos1 f )
     over 0 tuck default-color edit-update .unstatus 2drop drop  false ;
@@ -444,11 +470,13 @@ Variable setsel# \ size of selection relative to the end
     2dup 2dup setsel# @ xchars>chars nip tuck setstring$ $!
     delete
     swap setstring$ $@len - swap r> xretype ;
-: xreformat ( max span addr pos1 -- max span addr pos1 0 )
+: (xreformat) ( max span addr pos1 -- max span addr pos1 0 )
     .unstatus xedit-startpos input-color
     edit-linew @ screenw @ /mod cols dup screenw ! * +
     dup spaces dup edit-curpos ! edit-linew !
     .resizeline .all 2>r 2>r .status 2r> 2r> .rest false ;
+: xreformat ( max span addr pos1 -- max span addr pos1 0 )
+    ['] (xreformat) write-at-once ;
 
 Create xchar-altkeys ( -- )
 $80 0 [DO] ' false , [LOOP]
