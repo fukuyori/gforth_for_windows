@@ -26,7 +26,6 @@ $AdvancedImage = (Resolve-Path $AdvancedImage).Path
 
 $knownFailures = @{
     "read-line"               = "this fork also treats LF CR as one line end (gforth_win32_newline_pair_mate)"
-    "math-trig-exp"           = "UCRT functions are not correctly rounded (GitHub issue #1)"
 }
 
 # --- working copy of test/ -------------------------------------------------
@@ -57,8 +56,7 @@ $tests = @(
     @{ Name = "nofast"; Args = @("test/gforth-nofast.fs") }
     @{ Name = "include"; Args = @("test/windows/include.fs") }
     @{ Name = "exceptions"; Args = @("test/windows/exceptions.fs") }
-    @{ Name = "math-expm1-log1p-exp10"; Args = @("test/windows/math-expm1-log1p-exp10.fs") }
-    @{ Name = "math-trig-exp"; Args = @("test/windows/math-trig-exp.fs") }
+    @{ Name = "math"; Args = @("test/windows/math.fs") }
 )
 if ($Only) {
     $Only = @($Only -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) # -File passes "a,b" as one string

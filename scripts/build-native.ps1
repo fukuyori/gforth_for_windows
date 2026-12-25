@@ -1,7 +1,7 @@
 param(
     [string]$Compiler = "C:\Program Files\LLVM\bin\clang.exe",
     [string]$Arch = "amd64",
-    # Optimization level of the C sources (compat/win32/math always uses O2).
+    # Optimization level of the C sources (compat/win32/glibc-math always uses O2).
     [ValidateSet("O0", "O1", "O2", "O3")]
     [string]$Optimize = "O2",
     [string]$BootstrapExe,
@@ -879,14 +879,26 @@ if ((Test-Path "engine/prim.i") -and (Test-Path "engine/prim_num.i") -and (Test-
             @{ Source = "engine/fnmatch.c"; Object = (Join-Path $objRoot "fnmatch.o") },
             @{ Source = "engine/getopt.c"; Object = (Join-Path $objRoot "getopt.o"); ExtraArgs = @("-DATTRIBUTE_UNUSED=", "-include", "string.h") },
             @{ Source = "engine/getopt1.c"; Object = (Join-Path $objRoot "getopt1.o") },
-            @{ Source = "engine/dblsub.c"; Object = (Join-Path $objRoot "dblsub.o") },
-            # CORE-MATH (compat/win32/math) replaces engine/exp10.c and the UCRT's
-            # expm1 and log1p; see compat/win32/include/gforth-math.h.
-            @{ Source = "compat/win32/math/exp10.c"; Object = (Join-Path $objRoot "cr-exp10.o"); ExtraArgs = @("-O2") },
-            @{ Source = "compat/win32/math/expm1.c"; Object = (Join-Path $objRoot "cr-expm1.o"); ExtraArgs = @("-O2") },
-            @{ Source = "compat/win32/math/log1p.c"; Object = (Join-Path $objRoot "cr-log1p.o"); ExtraArgs = @("-O2") },
-            @{ Source = "engine/sincos.c"; Object = (Join-Path $objRoot "sincos.o") }
+            @{ Source = "engine/dblsub.c"; Object = (Join-Path $objRoot "dblsub.o") }
         )
+        # glibc's math functions, for the same results as Gforth on Linux; see
+        # compat/win32/glibc-math/README.md.  The options must not depend on
+        # $Optimize: contraction to FMA instructions affects the results.
+        $mathRoot = "compat/win32/glibc-math"
+        $mathArgs = @("-O2", "-w", "-I$mathRoot/shim", "-I$mathRoot", "-include", "$mathRoot/shim/shim.h")
+        $mathFma = @("-DGF_SUFFIX=_fma", "-mfma", "-mavx2", "-ffp-contract=fast", "-D__FP_FAST_FMA=1")
+        $mathObjects = @()
+        foreach ($name in @("e_asin", "e_atan2", "e_atanh", "e_exp", "e_log", "e_pow", "e_sinh", "s_atan", "s_expm1", "s_log1p", "s_sin", "s_sincos", "s_tan", "s_tanh")) {
+            $coreSources += @{ Source = "$mathRoot/$name.c"; Object = (Join-Path $objRoot "gm-$name-fma.o"); ExtraArgs = $mathArgs + $mathFma }
+            $coreSources += @{ Source = "$mathRoot/$name.c"; Object = (Join-Path $objRoot "gm-$name-base.o"); ExtraArgs = $mathArgs + @("-DGF_SUFFIX=_base", "-ffp-contract=off") }
+            $mathObjects += (Join-Path $objRoot "gm-$name-fma.o"), (Join-Path $objRoot "gm-$name-base.o")
+        }
+        foreach ($name in @("e_cosh", "s_asinh", "e_acosh", "e_exp10", "e_log10", "branred", "sincostab", "e_exp_data", "e_log_data", "e_pow_log_data", "math_err", "s_asincosh_data", "s_atanh_data")) {
+            $coreSources += @{ Source = "$mathRoot/$name.c"; Object = (Join-Path $objRoot "gm-$name.o"); ExtraArgs = $mathArgs + @("-ffp-contract=off") }
+            $mathObjects += (Join-Path $objRoot "gm-$name.o")
+        }
+        $coreSources += @{ Source = "$mathRoot/dispatch.c"; Object = (Join-Path $objRoot "gm-dispatch.o"); ExtraArgs = @("-O2") }
+        $mathObjects += (Join-Path $objRoot "gm-dispatch.o")
 
         foreach ($entry in $coreSources) {
             Invoke-Compile -Source $entry.Source -Object $entry.Object -ExtraArgs $entry.ExtraArgs
@@ -903,12 +915,8 @@ if ((Test-Path "engine/prim.i") -and (Test-Path "engine/prim_num.i") -and (Test-
             (Join-Path $objRoot "fnmatch.o"),
             (Join-Path $objRoot "getopt.o"),
             (Join-Path $objRoot "getopt1.o"),
-            (Join-Path $objRoot "dblsub.o"),
-            (Join-Path $objRoot "cr-exp10.o"),
-            (Join-Path $objRoot "cr-expm1.o"),
-            (Join-Path $objRoot "cr-log1p.o"),
-            (Join-Path $objRoot "sincos.o")
-        )
+            (Join-Path $objRoot "dblsub.o")
+        ) + $mathObjects
         $runtimeLinkObjects = @(
             (Join-Path $objRoot "engine-itc.o"),
             (Join-Path $objRoot "main-itc.o")
