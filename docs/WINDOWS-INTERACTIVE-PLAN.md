@@ -298,9 +298,9 @@ source files fails on missing build/startup-context dependencies.  Therefore,
 the first Phase 6 task is not to enable history or `ekey` directly; it is to
 define a safe advanced-interactive image or loading path.
 
-Use `scripts/check-advanced-interactive-readiness.ps1` to repeat the current
+Use `test/windows/check-advanced-interactive-readiness.ps1` to repeat the current
 readiness checks before changing the image/loading path.
-Use `scripts/classify-advanced-interactive-blockers.ps1` to classify the
+Use `test/windows/classify-advanced-interactive-blockers.ps1` to classify the
 current blockers by missing word, startup/build-context dependency, image
 builder mismatch, or compact-image compile limitation.
 Use `scripts/build-advanced-interactive-image.ps1 -ProbeOnly` to check whether
@@ -312,7 +312,7 @@ image it performs top-level opt-in reporting when `GFORTH_WIN_ADVANCED=1` and
 loads only reduced-safe modules such as `status-line.fs` and `locate1.fs`; it
 does not activate the full advanced editor behavior.
 Use `GFORTH_WIN_ADVANCED_QUIET=1` for scripted post-loader checks.
-Use `scripts/probe-reduced-interactive.ps1` to verify the reduced interactive
+Use `test/windows/probe-reduced-interactive.ps1` to verify the reduced interactive
 path.  The current implementation records accepted lines
 only when `GFORTH_WIN_HISTORY=1` is set, writes to `GFORTH_WIN_HISTORY_FILE`
 when provided, supports opt-in `Ctrl-P` previous-line recall with
@@ -320,9 +320,9 @@ when provided, supports opt-in `Ctrl-P` previous-line recall with
 with `GFORTH_WIN_EKEY=1`, surfaces compact opt-in `k-winch` handling with
 `GFORTH_WIN_WINCH=1`, can enable the reduced group with
 `GFORTH_WIN_INTERACTIVE=1`, and still keeps full `history.fs` disabled.
-`scripts/probe-saccept-history-persistence.ps1` remains as the compatibility
+`test/windows/probe-saccept-history-persistence.ps1` remains as the compatibility
 entrypoint for the same check.
-Use `scripts/check-windows-interactive-release.ps1` as the release-facing
+Use `test/windows/check-windows-interactive-release.ps1` as the release-facing
 entrypoint for the reduced stack; it runs the automated checks and prints the
 manual Windows Terminal / WezTerm checklist.
 The same checks can also be requested after a native build with:
@@ -493,8 +493,8 @@ Verification:
 - `scripts/build-advanced-interactive-image.ps1` without `-ProbeOnly` either
   builds and smoke-tests `build/native/gforth-advanced.fi` or fails before
   accepting a broken image
-- `scripts/classify-advanced-interactive-blockers.ps1` remains repeatable
-- `scripts/check-windows-interactive-release.ps1` continues to pass for the
+- `test/windows/classify-advanced-interactive-blockers.ps1` remains repeatable
+- `test/windows/check-windows-interactive-release.ps1` continues to pass for the
   reduced path after every advanced-image change
 
 ### Phase 8: Restore full `ekey.fs`
@@ -544,7 +544,7 @@ Current checkpoint:
   `history-cold` word checks
 - the current accepted advanced image exposes `history-cold`,
   `edit-terminal`, and `bindkey`
-- `scripts/check-advanced-image-runtime.ps1` verifies the accepted advanced
+- `test/windows/check-advanced-image-runtime.ps1` verifies the accepted advanced
   image surface and a non-interactive `history-cold` / `write-history` path
 - the same runtime probe now verifies redirected-stdin REPL persistence into
   `GFORTHHIST`
@@ -582,13 +582,13 @@ Current checkpoint:
 - `engine/io.c` now returns native Gforth ekey codes directly for Windows
   console cursor and paging keys, and `ekey.fs` no longer sends those keycodes
   through the extended-character reader
-- `scripts/probe-advanced-page-keys-console.ps1` automates the advanced
+- `test/windows/probe-advanced-page-keys-console.ps1` automates the advanced
   PageUp/PageDown check from a real interactive terminal by injecting console
   input and failing if `5~` / `6~` leaks into output
 - the PageUp/PageDown probe now covers three paths: full `ESC [ 5 ~` /
   `ESC [ 6 ~` text, split CSI tail input, and real `VK_PRIOR` / `VK_NEXT`
   console key events
-- `scripts/check-windows-interactive-release.ps1` now runs that advanced image
+- `test/windows/check-windows-interactive-release.ps1` now runs that advanced image
   runtime probe when `build/native/gforth-advanced.fi` exists
 - manual retesting on 2026-04-24 confirmed that PageUp and PageDown recall and
   clear full-history entries in the advanced image
@@ -616,7 +616,7 @@ Completion criteria:
 Phase 9 handoff:
 
 - full `history.fs` recovery is complete enough for the advanced path
-- keep `scripts/probe-advanced-page-keys-console.ps1` in the release checklist
+- keep `test/windows/probe-advanced-page-keys-console.ps1` in the release checklist
   so regressions in text escape sequences, split CSI tails, and real
   PageUp/PageDown virtual-key events are caught automatically
 - proceed to Phase 10 for `see.fs` and full locate behavior checks
@@ -631,7 +631,7 @@ For `see.fs`:
 - resolve the `stuff.fs` and table/startup-context blockers in the advanced
   image
 - verify `see` on representative colon definitions and primitives
-- current checkpoint: `scripts/check-advanced-image-runtime.ps1` verifies
+- current checkpoint: `test/windows/check-advanced-image-runtime.ps1` verifies
   `see interpret` for an existing colon definition, `see dup` for a primitive,
   and `see phase10_square` for a temporary file-sourced definition in the
   advanced image
@@ -645,7 +645,7 @@ For `locate`:
 - make the base `locate` word available only when the full locate context is
   present
 - enable fancy locate scrolling only when full `ekey` is available
-- current checkpoint: `scripts/check-advanced-image-runtime.ps1` verifies
+- current checkpoint: `test/windows/check-advanced-image-runtime.ps1` verifies
   `locate interpret`, `locate +`, and `locate phase10_square` in the advanced
   image
 - the temporary file-sourced check confirms that `locate` can show source for
@@ -685,7 +685,7 @@ Requirements before visible status-bar enablement:
 
 Current checkpoint:
 
-- `scripts/check-advanced-image-runtime.ps1` now verifies that
+- `test/windows/check-advanced-image-runtime.ps1` now verifies that
   `status-terminal-ready?`, `.status`, `.unstatus`, `+status`, and `-status`
   exist in the advanced image
 - `runtime:status-terminal-ready` verifies that cursor save/restore and erase
@@ -699,7 +699,7 @@ Current checkpoint:
   appear in the status bar as `<3> 1 2 3` without crashing
 - `runtime:status-see-locate-coexist` verifies that status redraw still works
   after arithmetic, `see interpret`, and `locate interpret`
-- `scripts/probe-advanced-page-keys-console.ps1` now also runs
+- `test/windows/probe-advanced-page-keys-console.ps1` now also runs
   `console:status-vk-page-up-recalls-history` and
   `console:status-vk-page-down-clears-history`, which enable status redraw and
   then inject real `VK_PRIOR` / `VK_NEXT` PageUp/PageDown events

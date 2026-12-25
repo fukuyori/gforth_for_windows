@@ -739,7 +739,7 @@ function Invoke-OptionalPhase6Checks {
     }
 
     if ($CheckAdvancedInteractive) {
-        $readinessScript = Join-Path $RepoRoot "scripts/check-advanced-interactive-readiness.ps1"
+        $readinessScript = Join-Path $RepoRoot "test/windows/check-advanced-interactive-readiness.ps1"
         if (Test-Path $readinessScript) {
             Write-Host ""
             Write-Host "Running advanced interactive readiness checks..."
@@ -771,7 +771,7 @@ function Invoke-OptionalPhase6Checks {
     }
 
     if ($CheckWindowsInteractiveRelease) {
-        $releaseScript = Join-Path $RepoRoot "scripts/check-windows-interactive-release.ps1"
+        $releaseScript = Join-Path $RepoRoot "test/windows/check-windows-interactive-release.ps1"
         if (Test-Path $releaseScript) {
             Write-Host ""
             Write-Host "Running Windows interactive release checks..."

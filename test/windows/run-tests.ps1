@@ -18,7 +18,7 @@ param(
 # Makefile.in, which compares generated engine sources, not the running system.
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (-not $NativeExe) { $NativeExe = Join-Path $RepoRoot "build\native\gforth.exe" }
 if (-not $AdvancedImage) { $AdvancedImage = Join-Path $RepoRoot "build\native\gforth-advanced.fi" }
 $NativeExe = (Resolve-Path $NativeExe).Path

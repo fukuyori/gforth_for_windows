@@ -41,6 +41,8 @@ to the files from glibc (2026-12-25):
 - `e_atan2.c`: `zz` in the three branches for small quotients next to pi/2 or pi
 
 **Another version of clang may contract differently.**  After a change of
-compiler or options, run `scripts/run-tests.ps1`; `test/windows/math.fs` has
+compiler or options, run `test/windows/run-tests.ps1`; `test/windows/math.fs` has
 expected values from Linux, including arguments for the places above.  It has
-only a few thousand values, so it does not detect every difference.
+only a few thousand values, so it does not detect every difference.  Then run
+`test/windows/libm-compare/compare.py`, which compares hundreds of millions of
+values with the libm in WSL.

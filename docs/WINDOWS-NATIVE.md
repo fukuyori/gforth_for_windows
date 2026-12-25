@@ -98,7 +98,7 @@ To include full upstream `ekey.fs` and `history.fs` in the advanced image:
 To check the generated advanced image directly:
 
 ```powershell
-.\scripts\check-advanced-image-runtime.ps1
+.\test\windows\check-advanced-image-runtime.ps1
 ```
 
 The advanced runtime check verifies both absolute forward-slash
@@ -124,7 +124,7 @@ words without the human-readable readiness report.
 To classify the current advanced-interactive blockers:
 
 ```powershell
-.\scripts\classify-advanced-interactive-blockers.ps1 -RepeatCount 3
+.\test\windows\classify-advanced-interactive-blockers.ps1 -RepeatCount 3
 ```
 
 This reports whether failures are missing words, startup/build-context
@@ -598,7 +598,7 @@ Regression tests (upstream's test suite and `test/windows`; needs
 `build/native/gforth-advanced.fi`):
 
 ```powershell
-.\scripts\run-tests.ps1
+.\test\windows\run-tests.ps1
 ```
 
 The script lists the known failures with their reasons and exits with 1 only
@@ -613,22 +613,22 @@ Basic smoke test:
 Reduced interactive probe:
 
 ```powershell
-.\scripts\probe-reduced-interactive.ps1
+.\test\windows\probe-reduced-interactive.ps1
 ```
 
-The older `.\scripts\probe-saccept-history-persistence.ps1` name remains
+The older `.\test\windows\probe-saccept-history-persistence.ps1` name remains
 available as a compatibility entrypoint.
 
 Reduced interactive release check:
 
 ```powershell
-.\scripts\check-windows-interactive-release.ps1
+.\test\windows\check-windows-interactive-release.ps1
 ```
 
 To include a native rebuild first:
 
 ```powershell
-.\scripts\check-windows-interactive-release.ps1 -Build
+.\test\windows\check-windows-interactive-release.ps1 -Build
 ```
 
 Alternatively, request the same release checks from the native build entrypoint:
@@ -640,13 +640,13 @@ Alternatively, request the same release checks from the native build entrypoint:
 To print only the manual Windows Terminal and WezTerm checklist:
 
 ```powershell
-.\scripts\check-windows-interactive-release.ps1 -ManualChecklistOnly
+.\test\windows\check-windows-interactive-release.ps1 -ManualChecklistOnly
 ```
 
 To inspect how real console keys reach the native engine:
 
 ```powershell
-.\scripts\show-win-key-codes.ps1
+.\test\windows\show-win-key-codes.ps1
 ```
 
 Press Up, Down, PageUp, and PageDown.  With the Windows console extended-key
@@ -661,7 +661,7 @@ To automate the advanced-image PageUp/PageDown check from an interactive
 Windows Terminal or WezTerm session:
 
 ```powershell
-.\scripts\probe-advanced-page-keys-console.ps1
+.\test\windows\probe-advanced-page-keys-console.ps1
 ```
 
 This probe launches the advanced image without redirecting stdin, injects

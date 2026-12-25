@@ -72,7 +72,7 @@ function Write-ManualChecklist {
     Write-Host ""
     Write-Host "To automate the advanced PageUp/PageDown console-input check from an interactive terminal:"
     Write-Host ""
-    Write-Host "  .\scripts\probe-advanced-page-keys-console.ps1"
+    Write-Host "  .\test\windows\probe-advanced-page-keys-console.ps1"
 }
 
 if ($ManualChecklistOnly) {
@@ -91,20 +91,20 @@ if ($Build) {
 }
 
 Invoke-Step "Reduced interactive probe" {
-    & .\scripts\probe-reduced-interactive.ps1 -NativeExe $NativeExe -TimeoutSeconds $TimeoutSeconds
+    & .\test\windows\probe-reduced-interactive.ps1 -NativeExe $NativeExe -TimeoutSeconds $TimeoutSeconds
 }
 
 Invoke-Step "Advanced interactive readiness" {
-    & .\scripts\check-advanced-interactive-readiness.ps1 -NativeExe $NativeExe
+    & .\test\windows\check-advanced-interactive-readiness.ps1 -NativeExe $NativeExe
 }
 
 Invoke-Step "Advanced blocker classification" {
-    & .\scripts\classify-advanced-interactive-blockers.ps1 -NativeExe $NativeExe -RepeatCount $RepeatCount -TimeoutSeconds $TimeoutSeconds
+    & .\test\windows\classify-advanced-interactive-blockers.ps1 -NativeExe $NativeExe -RepeatCount $RepeatCount -TimeoutSeconds $TimeoutSeconds
 }
 
 if (Test-Path $AdvancedImage) {
     Invoke-Step "Advanced image runtime probe" {
-        & .\scripts\check-advanced-image-runtime.ps1 -NativeExe $NativeExe -AdvancedImage $AdvancedImage -TimeoutSeconds $TimeoutSeconds
+        & .\test\windows\check-advanced-image-runtime.ps1 -NativeExe $NativeExe -AdvancedImage $AdvancedImage -TimeoutSeconds $TimeoutSeconds
     }
 } else {
     Write-Section "Advanced image runtime probe"

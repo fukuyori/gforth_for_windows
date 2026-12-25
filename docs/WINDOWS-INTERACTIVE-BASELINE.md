@@ -291,7 +291,7 @@ Conclusion:
 
 Readiness helper:
 
-- `scripts/check-advanced-interactive-readiness.ps1` records these checks in a
+- `test/windows/check-advanced-interactive-readiness.ps1` records these checks in a
   repeatable form
 - the helper currently passes the basic `-e` smoke check and confirms that
   `require` and `included` are available
@@ -359,7 +359,7 @@ Runtime-loader entrypoint:
 
 Date checked: 2026-04-23
 
-`scripts/classify-advanced-interactive-blockers.ps1` classifies the current
+`test/windows/classify-advanced-interactive-blockers.ps1` classifies the current
 advanced-interactive blockers and repeats checks so unstable compact-image
 failures are visible instead of being mistaken for a single deterministic
 missing word.
@@ -410,7 +410,7 @@ Conclusion:
 
 Date checked: 2026-04-23
 
-`scripts/probe-saccept-history-persistence.ps1` checks whether the current
+`test/windows/probe-saccept-history-persistence.ps1` checks whether the current
 compact Windows-native image can support a reduced history-persistence layer
 without loading full `history.fs`.
 
@@ -453,7 +453,7 @@ Observed result:
 - `Ctrl-P` on an empty input line recalls the last line from the history file
 - the recalled line is inserted into the normal input buffer and can be
   executed by pressing Enter
-- `scripts/probe-saccept-history-persistence.ps1` now verifies this path with
+- `test/windows/probe-saccept-history-persistence.ps1` now verifies this path with
   `runtime-nav:ctrl-p-last-line`
 - a test history line `7 8 + .` recalled with `Ctrl-P` executes and prints
   `15`
@@ -482,7 +482,7 @@ Observed result:
   the recalled line executes after Enter
 - `ESC [ B`, `ESC [ 5 ~`, and `ESC [ 6 ~` are consumed safely instead of being
   inserted as literal text
-- `scripts/probe-saccept-history-persistence.ps1` now verifies:
+- `test/windows/probe-saccept-history-persistence.ps1` now verifies:
   `runtime-ekey:up-history`, `runtime-ekey:down-swallowed`,
   `runtime-ekey:page-up-swallowed`, and `runtime-ekey:page-down-swallowed`
 
@@ -511,11 +511,11 @@ Observed result:
 - when `winch?` is pending, `win-edit-key` surfaces `k-winch` to `decode`
 - `decode` handles `k-winch` by refreshing `form` and continuing the current
   input line without inserting text
-- `scripts/probe-saccept-history-persistence.ps1` verifies this with
+- `test/windows/probe-saccept-history-persistence.ps1` verifies this with
   `runtime-winch:pending-flag-consumed`
-- `scripts/check-advanced-interactive-readiness.ps1` now reports `k-winch`,
+- `test/windows/check-advanced-interactive-readiness.ps1` now reports `k-winch`,
   `winch?`, and `form` as present
-- `scripts/classify-advanced-interactive-blockers.ps1` reports `k-winch`,
+- `test/windows/classify-advanced-interactive-blockers.ps1` reports `k-winch`,
   `winch?`, and `form` as ready
 
 Current scope:
@@ -541,7 +541,7 @@ Observed result:
   `GFORTH_WIN_HISTORY`, `GFORTH_WIN_HISTORY_NAV`, `GFORTH_WIN_EKEY`, and
   `GFORTH_WIN_WINCH`
 - `GFORTH_WIN_HISTORY_FILE` remains the shared history file selector
-- `scripts/probe-saccept-history-persistence.ps1` verifies the integration
+- `test/windows/probe-saccept-history-persistence.ps1` verifies the integration
   path with `runtime-integrated:all-flags`
 - with only `GFORTH_WIN_INTERACTIVE=1` and `GFORTH_WIN_HISTORY_FILE` set, ANSI
   Up recalls the last history line, the recalled line executes, the accepted
@@ -563,7 +563,7 @@ The reduced Windows interactive checks now have a single release-facing script.
 
 Observed result:
 
-- `scripts/check-windows-interactive-release.ps1` runs the reduced interactive
+- `test/windows/check-windows-interactive-release.ps1` runs the reduced interactive
   probe, advanced readiness check, and blocker classification in sequence
 - `-Build` can be used to rebuild the native image first
 - `-ManualChecklistOnly` prints the Windows Terminal and WezTerm manual
@@ -588,10 +588,10 @@ The reduced interactive probe now has a broader, release-oriented entrypoint.
 
 Observed result:
 
-- `scripts/probe-reduced-interactive.ps1` delegates to the existing
-  `scripts/probe-saccept-history-persistence.ps1` implementation
+- `test/windows/probe-reduced-interactive.ps1` delegates to the existing
+  `test/windows/probe-saccept-history-persistence.ps1` implementation
 - the probe output now reports itself as `reduced interactive probe`
-- `scripts/check-windows-interactive-release.ps1` uses the broader probe name
+- `test/windows/check-windows-interactive-release.ps1` uses the broader probe name
   while the old script remains available for compatibility
 - `WINDOWS-NATIVE.md` and `WINDOWS-INTERACTIVE-PLAN.md` now recommend the
   broader probe name for the reduced interactive stack
@@ -611,7 +611,7 @@ checks after a successful build.
 Observed result:
 
 - `scripts/build-native.ps1` accepts `-CheckWindowsInteractiveRelease`
-- the new switch calls `scripts/check-windows-interactive-release.ps1` against
+- the new switch calls `test/windows/check-windows-interactive-release.ps1` against
   `build/native/gforth.exe`
 - the switch is ignored for `-SyntaxOnly`, matching the other optional
   post-build checks
@@ -619,7 +619,7 @@ Observed result:
 Current scope:
 
 - this is an opt-in post-build check only
-- it does not replace the standalone `scripts/check-windows-interactive-release.ps1`
+- it does not replace the standalone `test/windows/check-windows-interactive-release.ps1`
   entrypoint
 
 ## Phase 6J Reduced Multi-Entry History Navigation
@@ -1052,9 +1052,9 @@ Remaining Phase 9 / Phase 10 boundary:
 
 - the default compact `build/native/gforth.fi` still must not load full
   `ekey.fs` or full `history.fs`
-- `scripts/check-advanced-image-runtime.ps1` now verifies the advanced image
+- `test/windows/check-advanced-image-runtime.ps1` now verifies the advanced image
   surface and a non-interactive `history-cold` / `write-history` runtime path
-- `scripts/check-windows-interactive-release.ps1` runs the advanced image
+- `test/windows/check-windows-interactive-release.ps1` runs the advanced image
   runtime probe automatically when `build/native/gforth-advanced.fi` exists
 - the latest advanced runtime probe passed `smoke`, `savesystem`, `ekey`,
   `k-left`, `k-f1`, `k-winch`, `history-cold`, `edit-terminal`, `bindkey`,
@@ -1103,11 +1103,11 @@ Remaining Phase 9 / Phase 10 boundary:
 - `ekey.fs` now keeps native ekey codes out of the extended-character reader,
   so `k-up` / `k-down` from the Windows console path reach the full editor
   control dispatch unchanged
-- `scripts/probe-advanced-page-keys-console.ps1` was added to automate the
+- `test/windows/probe-advanced-page-keys-console.ps1` was added to automate the
   advanced PageUp/PageDown console-input check from a real interactive terminal
   by injecting `ESC [ 5 ~` and `ESC [ 6 ~` with `WriteConsoleInputW` and
   failing if `5~` or `6~` leaks into output
-- `scripts/probe-advanced-page-keys-console.ps1` now also injects real
+- `test/windows/probe-advanced-page-keys-console.ps1` now also injects real
   `VK_PRIOR` / `VK_NEXT` console key events and verifies that PageUp recalls
   `1 2 + .` and PageDown clears back to an empty edit line
 - manual retesting on 2026-04-24 confirmed that PageUp and PageDown now work
@@ -1123,17 +1123,17 @@ The advanced image runtime probe now verifies behavior beyond word presence for
 
 Observed result:
 
-- `scripts/check-advanced-image-runtime.ps1` passes `runtime:see-colon-existing`
+- `test/windows/check-advanced-image-runtime.ps1` passes `runtime:see-colon-existing`
   with `see interpret`
-- `scripts/check-advanced-image-runtime.ps1` passes `runtime:see-primitive`
+- `test/windows/check-advanced-image-runtime.ps1` passes `runtime:see-primitive`
   with `see dup`; on Windows the primitive path still prints the upstream
   gdb/disassembler fallback notice, but the command exits successfully and
   produces the expected `Code dup` header
-- `scripts/check-advanced-image-runtime.ps1` passes `runtime:locate-existing`
+- `test/windows/check-advanced-image-runtime.ps1` passes `runtime:locate-existing`
   with `locate interpret`
-- `scripts/check-advanced-image-runtime.ps1` passes `runtime:locate-primitive`
+- `test/windows/check-advanced-image-runtime.ps1` passes `runtime:locate-primitive`
   with `locate +`
-- `scripts/check-advanced-image-runtime.ps1` creates a temporary
+- `test/windows/check-advanced-image-runtime.ps1` creates a temporary
   `.tmp-advanced-see-locate-runtime.fs` file, loads `phase10_square`, and
   verifies both `see phase10_square` and `locate phase10_square`
 
@@ -1158,7 +1158,7 @@ Observed result:
   after the `fukuyori.2.3` version bump; `build/native/gforth.exe --version`
   and `version-string` in `build/native/gforth-advanced.fi` both report
   `0.7.9_20260415+fukuyori.2.3`
-- `scripts/check-advanced-image-runtime.ps1` now checks
+- `test/windows/check-advanced-image-runtime.ps1` now checks
   `status-terminal-ready?`, `.status`, `.unstatus`, `+status`, `-status`,
   `win-status-requested?`, and `status-auto-enabled?` word presence
 - `runtime:status-terminal-ready` passes with `-1`, confirming that
@@ -1174,7 +1174,7 @@ Observed result:
   the previous smart-stack display crash
 - `runtime:status-see-locate-coexist` passes after arithmetic,
   `see interpret`, `locate interpret`, and status redraw
-- `scripts/probe-advanced-page-keys-console.ps1` now passes
+- `test/windows/probe-advanced-page-keys-console.ps1` now passes
   `console:status-vk-page-up-recalls-history` and
   `console:status-vk-page-down-clears-history`, confirming that real
   PageUp/PageDown virtual-key history navigation still works when `+status`
