@@ -551,6 +551,8 @@ The core Windows-native work is concentrated in:
 - `compat/win32/include/*`
 - `compat/win32/src/win32_compat.c`
 - `compat/win32/native-config.h.in`
+- `compat/win32/math/*` (CORE-MATH functions for `FEXPM1`, `FLNP1`, `FALOG`; MIT
+  license)
 - `engine/io.c`
 - `engine/main.c`
 - `kernel/saccept.fs`
@@ -578,6 +580,8 @@ In particular:
   `CancelSynchronousIo`; if a child process sharing the console changes its
   input mode at that moment the interrupt may not arrive and the redraw happens
   at the next key press
+- `FSIN`, `FCOS`, `FTAN` and `FEXP` use the Microsoft C runtime, whose results
+  can differ from the correctly rounded value in the last bit
 - some optional library-loading paths are still Unix-oriented
 - the installer packaging focuses on runtime use, not a full development tree
 

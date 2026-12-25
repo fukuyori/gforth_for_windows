@@ -16,6 +16,8 @@
 #define HAVE_SYSCONF 1
 #define HAVE_GETRUSAGE 1
 #define HAVE_STACK_T 1
+#define HAVE_EXPM1 1
+#define HAVE_LOG1P 1
 #define HAVE___BUILTIN_BSWAP16 1
 #define HAVE___BUILTIN_BSWAP32 1
 #define HAVE___BUILTIN_BSWAP64 1
@@ -55,5 +57,7 @@
 #define GKERNEL "kernl64l.fi"
 #define ARCH "amd64"
 #define LT_OBJDIR ".libs/"
+
+#include "gforth-math.h"
 
 #endif

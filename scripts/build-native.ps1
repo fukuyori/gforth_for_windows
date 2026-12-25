@@ -871,7 +871,11 @@ if ((Test-Path "engine/prim.i") -and (Test-Path "engine/prim_num.i") -and (Test-
             @{ Source = "engine/getopt.c"; Object = (Join-Path $objRoot "getopt.o"); ExtraArgs = @("-DATTRIBUTE_UNUSED=", "-include", "string.h") },
             @{ Source = "engine/getopt1.c"; Object = (Join-Path $objRoot "getopt1.o") },
             @{ Source = "engine/dblsub.c"; Object = (Join-Path $objRoot "dblsub.o") },
-            @{ Source = "engine/exp10.c"; Object = (Join-Path $objRoot "exp10.o") },
+            # CORE-MATH (compat/win32/math) replaces engine/exp10.c and the UCRT's
+            # expm1 and log1p; see compat/win32/include/gforth-math.h.
+            @{ Source = "compat/win32/math/exp10.c"; Object = (Join-Path $objRoot "cr-exp10.o"); ExtraArgs = @("-O2") },
+            @{ Source = "compat/win32/math/expm1.c"; Object = (Join-Path $objRoot "cr-expm1.o"); ExtraArgs = @("-O2") },
+            @{ Source = "compat/win32/math/log1p.c"; Object = (Join-Path $objRoot "cr-log1p.o"); ExtraArgs = @("-O2") },
             @{ Source = "engine/sincos.c"; Object = (Join-Path $objRoot "sincos.o") }
         )
 
@@ -891,7 +895,9 @@ if ((Test-Path "engine/prim.i") -and (Test-Path "engine/prim_num.i") -and (Test-
             (Join-Path $objRoot "getopt.o"),
             (Join-Path $objRoot "getopt1.o"),
             (Join-Path $objRoot "dblsub.o"),
-            (Join-Path $objRoot "exp10.o"),
+            (Join-Path $objRoot "cr-exp10.o"),
+            (Join-Path $objRoot "cr-expm1.o"),
+            (Join-Path $objRoot "cr-log1p.o"),
             (Join-Path $objRoot "sincos.o")
         )
         $runtimeLinkObjects = @(

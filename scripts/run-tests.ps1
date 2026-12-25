@@ -57,6 +57,7 @@ $tests = @(
     @{ Name = "nofast"; Args = @("test/gforth-nofast.fs") }
     @{ Name = "include"; Args = @("test/windows/include.fs") }
     @{ Name = "exceptions"; Args = @("test/windows/exceptions.fs") }
+    @{ Name = "math-expm1-log1p-exp10"; Args = @("test/windows/math-expm1-log1p-exp10.fs") }
     @{ Name = "math-trig-exp"; Args = @("test/windows/math-trig-exp.fs") }
 )
 if ($Only) {
