@@ -842,9 +842,9 @@ $buildOffsetImage = Join-Path $repoRoot "build/native/gforth-mi-build-offset.fi"
 $outputImageForForth = Convert-ToGforthPath $outputFullPath
 $savePrefix = ""
 if ($IncludeHistory) {
-    $savePrefix = "include kernel/accept.fs require ekey.fs require history.fs "
+    $savePrefix = "require ekey.fs require history.fs "
 } elseif ($IncludeEkey) {
-    $savePrefix = "include kernel/accept.fs require ekey.fs "
+    $savePrefix = "require ekey.fs "
 }
 $buildRetryCount = 2
 if ($IncludeEkey -or $IncludeHistory) {

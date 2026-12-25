@@ -143,6 +143,7 @@ logs
 /build/native/*.log
 /build/installer/stage/
 /build/installer/output/
+/build/test-results/
 /.tmp-stagecheck/
 /.gforth-history
 /.gforth-advanced-history

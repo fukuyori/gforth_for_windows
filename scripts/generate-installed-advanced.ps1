@@ -90,7 +90,7 @@ Require-File -Path (Join-Path $installRoot "history.fs") -Description "history.f
 
 Remove-Item -LiteralPath $noOffsetImage, $offsetImage, $advancedImage -Force -ErrorAction SilentlyContinue
 
-$savePrefix = "include kernel/accept.fs require ekey.fs require history.fs "
+$savePrefix = "require ekey.fs require history.fs "
 
 # The two intermediate images must be created by the doubly indirect threaded
 # builder.  A normal engine cannot provide independent code/xt/label bases and

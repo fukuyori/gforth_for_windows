@@ -86,8 +86,11 @@ stdin isatty 0= IF  echo off  THEN
    THEN
   AGAIN ;
 
-\ simple include for terminal.fs
+\ simple include for terminal.fs; only for systems without file access.
+\ Otherwise these words would shadow the standard INCLUDED and INCLUDE
+\ (kernel/require.fs) and not load the file.
 
+[undefined] included1 [if]
 : refill-loop ( -- )
     BEGIN  3 emit refill  WHILE  interpret  REPEAT ;   
 : included ( addr u -- )
@@ -97,3 +100,4 @@ stdin isatty 0= IF  echo off  THEN
 	dup IF  4 emit  THEN  echo on  throw
     THEN ;
 : include ( "file" -- )  parse-name included ;
+[then]

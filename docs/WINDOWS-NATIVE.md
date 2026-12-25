@@ -586,6 +586,16 @@ and a reproducible Windows installer flow.
 
 ## Verification Commands
 
+Regression tests (upstream's test suite and `test/windows`; needs
+`build/native/gforth-advanced.fi`):
+
+```powershell
+.\scripts\run-tests.ps1
+```
+
+The script lists the known failures with their reasons and exits with 1 only
+for new ones.
+
 Basic smoke test:
 
 ```powershell

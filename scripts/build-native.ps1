@@ -783,9 +783,7 @@ $script:ResolvedBootstrapExe = if ($SkipBootstrap) {
     # Build only from pre-generated artifacts (engine/*.i, kernel/prim.fs,
     # kernel/aliases.fs, prim.b, kernl64l.fi), e.g. taken from an upstream
     # snapshot tarball.  Needed when no full-image bootstrap gforth is
-    # available: the fork's installed gforth.fi is a kernel-only image, and
-    # loading startup.fs on it replaces INCLUDED with the terminal-protocol
-    # version from kernel/saccept.fs, which cannot read files.
+    # available: the fork's installed gforth.fi is a kernel-only image.
     $null
 } elseif ($BootstrapExe) {
     $BootstrapExe
