@@ -22,7 +22,7 @@ Base version:
 Gforth 1.0.2
 
 Fork release version:
-1.0.2+fukuyori.4.0
+1.0.2+fukuyori.4.1
 
 Maintainer:
 fukuyori

@@ -5,6 +5,54 @@ Version format: `<upstream base>+fukuyori.<major>.<minor>`.  Entries were
 compiled from the git history, the GitHub release notes, and
 `WINDOWS-RELEASE-3.1.md`; commit hashes are given for traceability.
 
+## 1.0.2+fukuyori.4.1 (2026-12-26)
+
+### Changed behavior
+- The advanced image uses UTF-8 if none of `LC_ALL`, `LC_CTYPE` and `LANG` is
+  set, and switches the console to code page 65001 until Gforth exits.  Before,
+  every byte was a character.  `KEY` now delivers the UTF-8 bytes of a
+  character, and programs started with `system` see code page 65001.  Set
+  `LANG=C` for the old behavior.  `gforth.fi` is not affected (`21f91778`).
+- The math words give the same results as Gforth on x86-64 Linux with glibc
+  2.43, so the last digits can differ from 4.0 (issue #1; `f71cca0f`).
+- The text of the status bar is left-aligned and takes at most 3/4 of the
+  width; the bar is drawn again when the size of the window has been stable for
+  250 ms (`90c56c23`).
+
+### Fixed
+- `INCLUDE` and `INCLUDED` did not load files in the advanced image
+  (`7c0983ba`).
+- `FEXPM1`, `FLNP1` and `FALOG` lost precision; near zero `FEXPM1` and `FLNP1`
+  kept only about 7 digits (`832ae4b9`, `f71cca0f`).
+- Every resize of the window swallowed a later key, until input seemed dead
+  (since 3.3; `90c56c23`).
+- A resize pushed text out of the window, moved the input line up, or drew the
+  status bar over text (`90c56c23`, `21f91778`).
+- Backspace deleted only one byte of a Japanese character, and the line editor
+  misplaced the cursor, because `xc-width` was 1 for wide characters
+  (`21f91778`).
+- An edited line that is longer than the window was shown twice (`90c56c23`).
+- Flicker of the line editor and the status bar: each redraw is written at once
+  (`6710ce85`).
+
+### Performance
+- The engine is compiled with `-O2`, about 2.5 times as fast as before on
+  average over 13 benchmarks.  `build-native.ps1 -Optimize O0` gives the old
+  build (`c860c713`).
+
+### Build and tests
+- The math functions come from glibc 2.43 (`compat/win32/glibc-math`, LGPL), in
+  a version with FMA instructions and one without, selected at run time.
+- `test/windows/run-tests.ps1` runs upstream's test suite and the tests in
+  `test/windows`.  Tests and checks have moved there from `scripts/`
+  (`ee297e1e`).
+- New checks in pseudo consoles: `check-console-resize.py` and
+  `check-japanese-input.py`.
+
+### Known limitations
+- `xc-width` is 1 for emoji, so the line editor misplaces the cursor after one.
+- After a resize, text that is written again has the 16 console colors.
+
 ## 1.0.2+fukuyori.4.0 (2026-11-14)
 
 ### Upstream
