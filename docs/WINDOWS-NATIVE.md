@@ -580,10 +580,9 @@ In particular:
 - fault details for `SA_SIGINFO` handlers come from the C runtime
   (`__pxcptinfoptrs()`), which ties the signal emulation to the Microsoft
   runtime the engine is linked against
-- the resize watcher interrupts the blocked console read with
-  `CancelSynchronousIo`; if a child process sharing the console changes its
-  input mode at that moment the interrupt may not arrive and the redraw happens
-  at the next key press
+- without `LC_ALL`, `LC_CTYPE` or `LANG` set to a UTF-8 locale, Gforth treats
+  every byte as a character, and `xc-width` is 1 for wide characters, too; so
+  the line editor misplaces the cursor when a line contains Japanese text
 - the math words give the same results as Gforth on x86-64 Linux with glibc
   2.43; other versions of glibc may differ in the last bit
 - some optional library-loading paths are still Unix-oriented
@@ -723,20 +722,29 @@ Window resize detection (console size watcher):
 Windows never raises `SIGWINCH`, so `rows`/`cols` (and therefore `form`, `rows`,
 `cols` and the status-bar width) used to keep the size read at startup.  While
 Gforth reads the console (`engine/io.c`, `getkey`), a watcher thread re-reads
-the console size every 150 ms.  On a change it updates `rows`/`cols`, raises
-the `winch?` flag and interrupts the blocked read, which returns `EINTR` like a
-`SIGWINCH`-interrupted read on Unix.  `ekey` then returns `k-winch`, and the
+the console size every 40 ms.  On a change it updates `rows`/`cols`, raises
+the `winch?` flag and sets an event.  `getkey` waits for that event and for
+console input at the same time, and returns `EINTR` on a change like a
+`SIGWINCH`-interrupted read on Unix.  It reads key events
+(`ReadConsoleInputW`) and converts them to bytes itself; it must not interrupt
+a blocked read with `CancelSynchronousIo`, because every interrupted read
+swallows a later key.  `ekey` then returns `k-winch`, and the
 advanced editor calls the `win-winch-hook` defer (`kernel/accept.fs`), which
 `status-line.fs` sets to `status-winch`: it erases everything below the cursor
 line (the terminal re-wraps the screen on a resize, so stale copies of the bar
-can be anywhere below it) and redraws the bar for the new width at the new
-bottom row.  The editor's own stack cells are hidden while the hook runs, so the
+can be anywhere below it), waits until the size has been stable for 250 ms or a
+key is pressed, and draws the bar for the new width at the new bottom row.  The
+bar is off meanwhile because a last line with text makes the terminal push out
+a line at the top for every line that the window loses.  For the same reason the
+text of the bar takes at most 3/4 of the width: a full line would be wrapped in
+a narrower window.  The editor's own stack cells are hidden while the hook runs, so the
 bar shows only the user's stack.
 
 - The watcher starts on the first console read, only when stdin and stdout are
   both consoles.  Set `GFORTH_WIN_NO_WINSIZE_WATCH` to disable it.
-- If the interrupt cannot be delivered, the change is still picked up at the
-  next key press (the flag stays set).
+- `python test/windows/check-console-resize.py` checks key input, the position
+  of the input line, the text and the status bar while a pseudo console is
+  resized.  `--conpty` runs it with the `conpty.dll` of a terminal.
 - `kernel/accept.fs` is compiled into the kernel image, so changing it needs
   `.\scripts\regen-bootstrap.ps1` before rebuilding the advanced image.
 

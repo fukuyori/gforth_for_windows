@@ -33,6 +33,10 @@ cell uvar edit-curpos
 cell uvar screenw
 cell uvar setstring$ \ additional string at cursor for IME
 
+[IFDEF] status-screenw \ status-line.fs was loaded before
+    ' screenw is status-screenw
+[THEN]
+
 Variable paste$ \ global paste buffer
 
 align , , here

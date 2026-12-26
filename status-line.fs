@@ -23,7 +23,9 @@
 [IFDEF] screenw
     : status-screenw ( -- addr )  screenw ;
 [ELSE]
-    Variable status-screenw
+    Variable (status-screenw)
+    Defer status-screenw ( -- addr ) \ history.fs sets it if loaded later
+    ' (status-screenw) is status-screenw
 [THEN]
 
 [IFUNDEF] save-cursor-position
@@ -85,7 +87,7 @@ Constant status-terminal-ready?
     : redraw-status ( addr u -- )
 	save-cursor-position
 	0 rows 1 - at-xy
-	status-colors type default-color
+	status-colors type  $1B emit ." [K"  default-color \ color the whole line
 	restore-cursor-position ;
     : .unstatus-line ( -- )
 	0 erase-display
@@ -138,22 +140,21 @@ Constant status-terminal-ready?
     ' .base ' .stacks ' .order 3 status-xts set-stack
 
     : (status-text) ( addr -- ) { status$ }
-	\ build the bar text in status$, padded or truncated to the current width
+	\ build the bar text in status$, truncated if the window is narrow
 	cols #100 > to wide?
 	[: status-xts $@ cell MEM+DO  I perform  LOOP ;] status$ $exec
 	#lf '|' status$ $@ replace-char
 	#cr bl status$ $@ replace-char
-	cols status$ $@ x-width - dup 0> IF
-	    ['] spaces $tmp
-	    status$ dup $@ '|' -scan nip $ins
-	ELSE  0< IF
-		0 status$ $@ bounds U+DO
-		    I xc@+ swap >r
-		    dup #tab = IF  drop 1+ dfaligned  ELSE  xc-width +  THEN
-		    dup cols u> IF  rdrop I status$ $@ drop - status$ $!len
-			leave  THEN
-		r> I - +LOOP  drop
-	    THEN
+	\ When the window gets narrower, the terminal wraps a full line, and each
+	\ time a line of text leaves the screen at the top.  So leave room.
+	cols 3 4 */ { width }
+	status$ $@ x-width width > IF
+	    0 status$ $@ bounds U+DO
+		I xc@+ swap >r
+		dup #tab = IF  drop 1+ dfaligned  ELSE  xc-width +  THEN
+		dup width u> IF  rdrop I status$ $@ drop - status$ $!len
+		    leave  THEN
+	    r> I - +LOOP  drop
 	THEN
 	;
 
@@ -179,18 +180,26 @@ Constant status-terminal-ready?
     \ The terminal size changed (k-winch): rebuild the bar for the new width
     \ and redraw it at the new bottom row.  On Windows the engine detects the
     \ change by polling the console (engine/io.c).
-    : (status-winch) ( -- )
-	{ | w^ status$ }
-	status-offset 0= IF  EXIT  THEN
+    \ While the user drags the window border, the bar is off: as the last line of
+    \ the screen it makes the terminal push a line of text out at the top for
+    \ every line that the window loses.
+    : size-settled ( -- )
+	\ wait until the size has not changed for a while or a key is pressed
+	BEGIN  winch? off  rows cols  #250 ms
+	    cols = swap rows = and
+	    infile-id key?-file or  UNTIL ; \ KEY? is also true on a resize
+    : (status-hide) ( -- )
 	\ The terminal re-wraps the screen on a resize, so old copies of the bar can
-	\ be anywhere below the cursor line: erase from the next line down ...
-	save-cursor-position  $1B emit ." [E"  0 erase-display  restore-cursor-position
-	\ ... and draw the bar again the normal way.
-	status$ ['] (.status-line) catch dup IF  nip  THEN
-	IF  -status  THEN
-	status$ $free ;
+	\ be anywhere below the cursor line: erase from the next line down
+	save-cursor-position  $1B emit ." [E"  0 erase-display  restore-cursor-position ;
     : status-winch ( -- )
-	['] (status-winch) write-at-once ;
+	status-offset IF
+	    ['] (status-hide) write-at-once  stdout flush-file drop
+	    size-settled  THEN
+	\ the terminal has re-wrapped the edited line, too, so the editor's cursor
+	\ position is right for the new width
+	cols status-screenw !
+	status-offset IF  .status  THEN ;
 
     [IFDEF] win-winch-hook
 	' status-winch is win-winch-hook

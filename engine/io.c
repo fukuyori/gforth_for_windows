@@ -64,17 +64,18 @@ typedef unsigned int uint32_t;
 /* Windows never delivers SIGWINCH, so rows/cols would stay at the values read
    at startup.  While Gforth reads the console, a watcher thread re-reads the
    console size.  On a change it updates rows/cols, raises the flag SIGWINCH
-   raises on Unix (winch?), and interrupts the blocked read, which then returns
-   EINTR like a SIGWINCH-interrupted read(2).  Set GFORTH_WIN_NO_WINSIZE_WATCH to
+   raises on Unix (winch?), and sets an event that ends the wait for a key,
+   so that getkey returns EINTR like a SIGWINCH-interrupted read(2).  The
+   console read itself must not be interrupted (CancelSynchronousIo): each
+   interrupted read swallows a later key.  Set GFORTH_WIN_NO_WINSIZE_WATCH to
    disable it. */
-#define GFORTH_WIN32_WINSIZE_POLL_MS 150
+#define GFORTH_WIN32_WINSIZE_POLL_MS 40
 
 extern Cell winch_addr;
 extern UCell rows, cols;
 void get_winsize(void);
 
-static volatile LONG gforth_win32_in_console_read = 0;
-static HANDLE gforth_win32_main_thread = NULL;
+static HANDLE gforth_win32_winch_event = NULL;
 static int gforth_win32_watcher_started = 0;
 
 static int gforth_win32_poll_winsize(void)
@@ -89,27 +90,13 @@ static int gforth_win32_poll_winsize(void)
   return 1;
 }
 
-static volatile LONG gforth_win32_cancel_count = 0;
-
 static DWORD WINAPI gforth_win32_winsize_watcher(LPVOID arg)
 {
-  int pending = 0;
-
   (void)arg;
   for (;;) {
-    /* After a change, retry the interrupt at a short interval until the
-       reader has noticed (the read may not be cancelable at one instant). */
-    Sleep(pending ? 25 : GFORTH_WIN32_WINSIZE_POLL_MS);
+    Sleep(GFORTH_WIN32_WINSIZE_POLL_MS);
     if (gforth_win32_poll_winsize())
-      pending = 1;
-    if (pending) {
-      if (winch_addr == 0)
-        pending = 0;  /* the Forth side has handled it */
-      else if (gforth_win32_in_console_read) {
-        InterlockedIncrement(&gforth_win32_cancel_count);
-        CancelSynchronousIo(gforth_win32_main_thread);
-      }
-    }
+      SetEvent(gforth_win32_winch_event);
   }
   return 0;
 }
@@ -125,13 +112,105 @@ static void gforth_win32_start_winsize_watcher(void)
     return;
   if (!isatty(0) || !isatty(1))
     return;
-  if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(),
-                       GetCurrentProcess(), &gforth_win32_main_thread,
-                       0, FALSE, DUPLICATE_SAME_ACCESS))
+  gforth_win32_winch_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+  if (gforth_win32_winch_event == NULL)
     return;
   thread = CreateThread(NULL, 0, gforth_win32_winsize_watcher, NULL, 0, NULL);
   if (thread != NULL)
     CloseHandle(thread);
+}
+
+/* Bytes of keys that have been taken from the console, but not from getkey.
+   getkey reads key events, not bytes: the console keeps the rest of a
+   multi-byte character to itself, where a wait for input does not see it. */
+static unsigned char gforth_win32_key_bytes[64];
+static int gforth_win32_key_byte_count = 0;
+static int gforth_win32_key_byte_next = 0;
+
+static void gforth_win32_queue_key_event(const KEY_EVENT_RECORD *key)
+{
+  static WCHAR high_surrogate = 0;
+  WCHAR chars[2];
+  WCHAR c = key->uChar.UnicodeChar;
+  char bytes[8];
+  int n = 0, length, repeat;
+
+  if (!key->bKeyDown) {
+    /* characters entered as Alt+digits arrive when Alt is released */
+    if (key->wVirtualKeyCode != VK_MENU || c == 0)
+      return;
+  } else if (c == 0 &&
+	     !((key->dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) &&
+	       (key->wVirtualKeyCode == VK_SPACE || key->wVirtualKeyCode == '2')))
+    return;			/* except for Ctrl+Space and Ctrl+@: NUL */
+
+  if (IS_HIGH_SURROGATE(c)) {
+    high_surrogate = c;
+    return;
+  }
+  if (IS_LOW_SURROGATE(c) && high_surrogate != 0)
+    chars[n++] = high_surrogate;
+  high_surrogate = 0;
+  chars[n++] = c;
+  length = WideCharToMultiByte(GetConsoleCP(), 0, chars, n, bytes, sizeof(bytes),
+			       NULL, NULL);
+  for (repeat = key->bKeyDown ? key->wRepeatCount : 1;
+       repeat > 0 && length > 0 &&
+	 gforth_win32_key_byte_count + length <= (int)sizeof(gforth_win32_key_bytes);
+       repeat--) {
+    memcpy(gforth_win32_key_bytes + gforth_win32_key_byte_count, bytes, length);
+    gforth_win32_key_byte_count += length;
+  }
+}
+
+/* The number of bytes that getkey can return without waiting.  Events that give
+   no character, such as the release of a key, do not count. */
+static int gforth_win32_key_bytes_available(HANDLE input)
+{
+  INPUT_RECORD record;
+  DWORD n;
+
+  while (gforth_win32_key_byte_count == 0 &&
+	 GetNumberOfConsoleInputEvents(input, &n) && n > 0 &&
+	 ReadConsoleInputW(input, &record, 1, &n) && n == 1)
+    if (record.EventType == KEY_EVENT)
+      gforth_win32_queue_key_event(&record.Event.KeyEvent);
+  return gforth_win32_key_byte_count - gforth_win32_key_byte_next;
+}
+
+/* Get the next byte from the console.  Returns 1 if there is one, 0 if the
+   window size has changed, and -1 on an error. */
+static int gforth_win32_get_key_byte(HANDLE input, Cell *result)
+{
+  HANDLE handles[2];
+  INPUT_RECORD record;
+  DWORD n, count = 1;
+
+  if (gforth_win32_key_byte_count == 0) {
+    handles[0] = input;
+    if (gforth_win32_winch_event != NULL)
+      handles[count++] = gforth_win32_winch_event;
+  }
+  while (gforth_win32_key_byte_count == 0) {
+    switch (WaitForMultipleObjects(count, handles, FALSE, INFINITE)) {
+    case WAIT_OBJECT_0:
+      if (!ReadConsoleInputW(input, &record, 1, &n))
+	return -1;
+      if (n == 1 && record.EventType == KEY_EVENT)
+	gforth_win32_queue_key_event(&record.Event.KeyEvent);
+      break;
+    case WAIT_OBJECT_0 + 1:
+      if (winch_addr != 0)	/* the Forth side has not seen it yet */
+	return 0;
+      break;
+    default:
+      return -1;
+    }
+  }
+  *result = gforth_win32_key_bytes[gforth_win32_key_byte_next++];
+  if (gforth_win32_key_byte_next == gforth_win32_key_byte_count)
+    gforth_win32_key_byte_next = gforth_win32_key_byte_count = 0;
+  return 1;
 }
 
 #define GFORTH_KEYCODE_START 0x80000000U
@@ -1101,6 +1180,10 @@ long key_avail (FILE * stream)
   if(!terminal_prepped && stream == stdin) {
     prep_terminal();
   }
+#ifdef _WIN32
+  if (stream == stdin && isatty(tty))
+    return gforth_win32_key_bytes_available((HANDLE)_get_osfhandle(tty));
+#endif
   int result = ioctl(tty, FIONREAD, &chars_avail);
   return (result==-1) ? -errno : chars_avail;
 }
@@ -1114,27 +1197,18 @@ Cell getkey(FILE * stream)
   }
 
 #ifdef _WIN32
-  LONG cancels_before = 0;
-
-  if (stream == stdin) {
+  if (stream == stdin && isatty(fileno(stream))) {
     gforth_win32_start_winsize_watcher();
-    cancels_before = gforth_win32_cancel_count;
-    InterlockedExchange(&gforth_win32_in_console_read, 1);
+    switch (gforth_win32_get_key_byte((HANDLE)_get_osfhandle(fileno(stream)), &result)) {
+    case 0:
+      return TOIOR(EINTR);
+    case 1:
+      return result;
+    }
   }
 #endif
   errno=0;
   result = fgetc(stream);
-#ifdef _WIN32
-  if (stream == stdin) {
-    InterlockedExchange(&gforth_win32_in_console_read, 0);
-    if (result < 0 && gforth_win32_cancel_count != cancels_before) {
-      /* the watcher interrupted the read because the window was resized */
-      clearerr(stream);
-      winch_addr = -1;
-      return TOIOR(EINTR);
-    }
-  }
-#endif
   return (result<0) ? IOR(1) : result;
 }
 #else

@@ -20,7 +20,7 @@ tque ls -r 3868 --tree
 
 | tque | 内容 | 状態と次の一手 |
 | --- | --- | --- |
-| 3872 | `-O2` 版の手動の対話確認 | Windows Terminal と WezTerm で、履歴の呼び出し、ステータスバー、ウィンドウの大きさの変更を確認する。手順は `.\test\windows\check-windows-interactive-release.ps1 -ManualChecklistOnly` で表示される。ちらつきは確認済み |
+| 3872 | `-O2` 版の手動の対話確認 | Windows Terminal と WezTerm で、履歴の呼び出し、ステータスバー、ウィンドウの大きさの変更を確認する。手順は `.\test\windows\check-windows-interactive-release.ps1 -ManualChecklistOnly` で表示される。ちらつきは確認済み。ここで見つかった大きさの変更の不具合(入力行が上へ動く、キー入力や表示が消える)は `engine/io.c` と `status-line.fs` などで修正し、保守者が実際の端末で確認した |
 | 3871 | `c-library` 対応(計画 E) | 保留。C のライブラリを呼ぶ具体的な用途が出たら着手する |
 | なし | 次のリリース | 版番号は保守者が決める。決まったら [version-update-checklist.md](version-update-checklist.md) に従い、`CHANGELOG.md` に `c79df7c0`(1.0.2+fukuyori.4.0)より後の変更をまとめる |
 | なし | issue #1 を閉じる | 修正は `f71cca0f` で済み、結果もコメントした。修正を含むリリースのあとで閉じることを提案済み |
@@ -47,6 +47,7 @@ tque 3869(ちらつき)と 3870(数学関数)は完了している。
 .\scripts\build-advanced-interactive-image.ps1 -IncludeHistory
 .\test\windows\run-tests.ps1
 .\test\windows\check-advanced-image-runtime.ps1
+python test/windows/check-console-resize.py                    # 大きさの変更中のキー入力と表示
 ```
 
 - 更新時の `run-tests.ps1` の結果は、13 件中 12 件が合格、1 件が既知の失敗である。既知の失敗は `read-line` で、このフォークが LF CR も 1 つの改行として扱うために起きる。
