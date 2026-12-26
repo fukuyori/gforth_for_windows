@@ -728,6 +728,11 @@ function Invoke-Link {
     if ($LASTEXITCODE -ne 0) {
         throw "Link failed for $Output"
     }
+    # The import library for the functions that the engine exports to Forth; nothing uses it.
+    $importLibrary = [System.IO.Path]::ChangeExtension($Output, ".lib")
+    if (Test-Path -LiteralPath $importLibrary) {
+        Remove-Item -LiteralPath $importLibrary
+    }
 }
 
 function Invoke-OptionalPhase6Checks {
@@ -841,6 +846,7 @@ $sources = @(
     @{ Source = "engine/strsignal.c"; Object = (Join-Path $objRoot "strsignal.o") },
     @{ Source = "engine/support.c"; Object = (Join-Path $objRoot "support.o") },
     @{ Source = "engine/io.c"; Object = (Join-Path $objRoot "io.o") },
+    @{ Source = "engine/wcwidth.c"; Object = (Join-Path $objRoot "wcwidth.o") },
     @{ Source = "engine/signals.c"; Object = (Join-Path $objRoot "signals.o") }
 )
 
@@ -911,6 +917,7 @@ if ((Test-Path "engine/prim.i") -and (Test-Path "engine/prim_num.i") -and (Test-
             (Join-Path $objRoot "signals.o"),
             (Join-Path $objRoot "select.o"),
             (Join-Path $objRoot "strsignal.o"),
+            (Join-Path $objRoot "wcwidth.o"),
             (Join-Path $objRoot "win32_compat.o"),
             (Join-Path $objRoot "fnmatch.o"),
             (Join-Path $objRoot "getopt.o"),

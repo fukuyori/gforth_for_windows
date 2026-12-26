@@ -580,9 +580,10 @@ In particular:
 - fault details for `SA_SIGINFO` handlers come from the C runtime
   (`__pxcptinfoptrs()`), which ties the signal emulation to the Microsoft
   runtime the engine is linked against
-- without `LC_ALL`, `LC_CTYPE` or `LANG` set to a UTF-8 locale, Gforth treats
-  every byte as a character, and `xc-width` is 1 for wide characters, too; so
-  the line editor misplaces the cursor when a line contains Japanese text
+- `gforth.fi` treats every byte as a character; only the advanced image edits
+  Japanese and other non-ASCII text correctly
+- `xc-width` is 1 for emoji, but terminals show them two columns wide, so the
+  line editor misplaces the cursor after an emoji
 - the math words give the same results as Gforth on x86-64 Linux with glibc
   2.43; other versions of glibc may differ in the last bit
 - some optional library-loading paths are still Unix-oriented
@@ -717,6 +718,16 @@ In this mode, a pending `winch?` flag is surfaced internally as `k-winch`,
 consumed by the compact editor path, and used to refresh `form` without
 inserting text into the input buffer.
 
+Character encoding (advanced image):
+
+If none of `LC_ALL`, `LC_CTYPE` and `LANG` is set, Gforth uses UTF-8 on Windows
+(`utf-8.fs`).  With UTF-8 it switches the console to code page 65001 and
+restores the old code page when it exits (`gforth_win32_utf8_console` in
+`engine/io.c`).  Programs started with `system` see code page 65001, too.  Set
+`LANG=C` to keep the code page of the console; every byte is then a character.
+`python test/windows/check-japanese-input.py` checks the line editor with
+Japanese text.
+
 Window resize detection (console size watcher):
 
 Windows never raises `SIGWINCH`, so `rows`/`cols` (and therefore `form`, `rows`,
@@ -730,18 +741,27 @@ console input at the same time, and returns `EINTR` on a change like a
 a blocked read with `CancelSynchronousIo`, because every interrupted read
 swallows a later key.  `ekey` then returns `k-winch`, and the
 advanced editor calls the `win-winch-hook` defer (`kernel/accept.fs`), which
-`status-line.fs` sets to `status-winch`: it erases everything below the cursor
-line (the terminal re-wraps the screen on a resize, so stale copies of the bar
-can be anywhere below it), waits until the size has been stable for 250 ms or a
-key is pressed, and draws the bar for the new width at the new bottom row.  The
-bar is off meanwhile because a last line with text makes the terminal push out
-a line at the top for every line that the window loses.  For the same reason the
-text of the bar takes at most 3/4 of the width: a full line would be wrapped in
-a narrower window.  The editor's own stack cells are hidden while the hook runs, so the
+`status-line.fs` sets to `status-winch`: it waits until the size has been stable
+for 250 ms or a key is pressed, erases everything below the edited line (the
+terminal re-wraps the screen on a resize, so stale copies of the bar can be
+anywhere below it) and draws the bar for the new width in the last line.  The
+text of the bar takes at most 3/4 of the width, because a full line would be
+wrapped in a narrower window.
+
+With text in its last line, the terminal takes the screen for full: when it
+wraps lines, it pushes text out at the top, even if there are empty lines above
+the bar.  In that case `getkey` keeps a copy of the text before it waits, and
+`status-winch` writes it again for the new size (`gforth_win32_repaint` in
+`engine/io.c`).  The editor's own stack cells are hidden while the hook runs, so the
 bar shows only the user's stack.
 
 - The watcher starts on the first console read, only when stdin and stdout are
   both consoles.  Set `GFORTH_WIN_NO_WINSIZE_WATCH` to disable it.
+- WezTerm moves a cursor in the first column up by one line on every change of
+  the width, and moves the text when it joins wrapped lines above the window.
+  So in WezTerm a full screen is written again, too.
+- Text that is written again has the 16 console colors, and a line that was
+  wrapped at a space stays in two lines when the window gets wider.
 - `python test/windows/check-console-resize.py` checks key input, the position
   of the input line, the text and the status bar while a pseudo console is
   resized.  `--conpty` runs it with the `conpty.dll` of a terminal.

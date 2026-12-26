@@ -57,8 +57,17 @@ status-has-restore-cursor? and
 status-has-erase-display? and
 Constant status-terminal-ready?
 
-[IFUNDEF] write-at-once \ history.fs
-    ' execute Alias write-at-once ( i*x xt -- j*x )
+Defer status-edit-pos ( -- col down ) \ history.fs sets it if loaded
+\ column of the cursor, and the number of lines to the end of the edited line
+:noname edit-linew @ cols mod 0 ; is status-edit-pos
+
+\ A bar that is drawn in several writes can end up on the input line if the
+\ size changes between them.
+[IFDEF] write-at-once \ history.fs
+    ' write-at-once Alias status-at-once ( i*x xt -- j*x )
+[ELSE]
+    Defer status-at-once ( i*x xt -- j*x ) \ history.fs sets it if loaded later
+    ' execute is status-at-once
 [THEN]
 
 [IFUNDEF] is-color-terminal?
@@ -86,7 +95,9 @@ Constant status-terminal-ready?
 
     : redraw-status ( addr u -- )
 	save-cursor-position
-	0 rows 1 - at-xy
+	\ the terminal limits this to its last line; ROWS can be out of date during
+	\ a resize, and then the bar would hide the input line
+	0 #999 at-xy
 	status-colors type  $1B emit ." [K"  default-color \ color the whole line
 	restore-cursor-position ;
     : .unstatus-line ( -- )
@@ -170,7 +181,7 @@ Constant status-terminal-ready?
 
     : .status-line ( -- )
 	{ | w^ status$ }
-	status$ [: ['] (.status-line) write-at-once ;] catch  status$ $free
+	status$ [: ['] (.status-line) status-at-once ;] catch  status$ $free
 	dup IF  -status  THEN  throw ;
 
     : +status ( -- ) \ gforth
@@ -180,26 +191,41 @@ Constant status-terminal-ready?
     \ The terminal size changed (k-winch): rebuild the bar for the new width
     \ and redraw it at the new bottom row.  On Windows the engine detects the
     \ change by polling the console (engine/io.c).
-    \ While the user drags the window border, the bar is off: as the last line of
-    \ the screen it makes the terminal push a line of text out at the top for
-    \ every line that the window loses.
     : size-settled ( -- )
-	\ wait until the size has not changed for a while or a key is pressed
+	\ wait until the size has not changed for a while or a key is pressed;
+	\ output while the terminal re-wraps its lines ends up in the wrong place
 	BEGIN  winch? off  rows cols  #250 ms
 	    cols = swap rows = and
 	    infile-id key?-file or  UNTIL ; \ KEY? is also true on a resize
-    : (status-hide) ( -- )
+    : repaint ( -- f )
+	\ With empty lines above the bar, the engine writes the text again for the
+	\ new size: the terminal takes the screen for full because of the bar, and
+	\ pushes text out at the top.
+	s" gforth_win32_repaint" 0 lib-sym dup IF  call-c  THEN ;
+    : sync-cursor ( -- )
+	\ On a resize, WezTerm moves a cursor in the first column to the line
+	\ above; then the erase below would delete text.  In other columns
+	\ WezTerm is right, and the console can be wrong: WezTerm scrolls the
+	\ screen when it joins wrapped lines that are above the window.
+	status-edit-pos drop 0= IF
+	    s" gforth_win32_sync_cursor" 0 lib-sym dup IF  call-c  ELSE  drop  THEN
+	THEN ;
+    : (status-winch) ( -- )
 	\ The terminal re-wraps the screen on a resize, so old copies of the bar can
-	\ be anywhere below the cursor line: erase from the next line down
-	save-cursor-position  $1B emit ." [E"  0 erase-display  restore-cursor-position ;
+	\ be anywhere below the edited line: erase from the next line down.  The
+	\ cursor can be in an earlier line of a long edited line.
+	status-edit-pos { col down }  0 down at-deltaxy
+	save-cursor-position  $1B emit ." [E"  0 erase-display  restore-cursor-position
+	.status
+	col edit-linew @ cols mod -  down negate at-deltaxy ;
     : status-winch ( -- )
-	status-offset IF
-	    ['] (status-hide) write-at-once  stdout flush-file drop
-	    size-settled  THEN
+	status-offset IF  size-settled  THEN
 	\ the terminal has re-wrapped the edited line, too, so the editor's cursor
 	\ position is right for the new width
 	cols status-screenw !
-	status-offset IF  .status  THEN ;
+	status-offset IF
+	    repaint 0= IF  sync-cursor  THEN
+	    ['] (status-winch) status-at-once  THEN ;
 
     [IFDEF] win-winch-hook
 	' status-winch is win-winch-hook

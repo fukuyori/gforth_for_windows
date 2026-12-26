@@ -62,6 +62,11 @@
 #include "config.h"
 #include <wchar.h>
 
+#ifdef _WIN32
+/* Windows' wchar_t has 16 bits, too few for a Unicode character */
+#define wchar_t int
+#endif
+
 struct interval {
   int first;
   int last;

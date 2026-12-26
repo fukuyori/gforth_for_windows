@@ -120,6 +120,219 @@ static void gforth_win32_start_winsize_watcher(void)
     CloseHandle(thread);
 }
 
+/* Switch the console to UTF-8 until Gforth exits.  utf-8.fs calls this through
+   lib-sym and call-c when it selects UTF-8, so images without UTF-8 support
+   keep the code page of the console. */
+static UINT gforth_win32_input_cp = 0;
+static UINT gforth_win32_output_cp = 0;
+
+static void gforth_win32_restore_code_pages(void)
+{
+  if (gforth_win32_input_cp != 0)
+    SetConsoleCP(gforth_win32_input_cp);
+  if (gforth_win32_output_cp != 0)
+    SetConsoleOutputCP(gforth_win32_output_cp);
+}
+
+__declspec(dllexport)
+gforth_stackpointers gforth_win32_utf8_console(gforth_stackpointers x)
+{
+  static int registered = 0;
+  UINT cp;
+
+  if (!registered) {
+    registered = 1;
+    atexit(gforth_win32_restore_code_pages);
+  }
+  if (isatty(fileno(stdin)) && (cp = GetConsoleCP()) != CP_UTF8 &&
+      SetConsoleCP(CP_UTF8))
+    gforth_win32_input_cp = cp;
+  if (isatty(fileno(stdout)) && (cp = GetConsoleOutputCP()) != CP_UTF8 &&
+      SetConsoleOutputCP(CP_UTF8))
+    gforth_win32_output_cp = cp;
+  return x;
+}
+
+/* The text of the screen while getkey waits, if there are empty lines between it
+   and the status bar in the last line.  On a resize the terminal then pushes
+   text out at the top, because it takes the screen for full.  So the text is
+   written again for the new size.  In WezTerm this is also done for a full
+   screen: when it joins wrapped lines above the window, it moves the text, but
+   the console does not know, and old copies of the bar stay on the screen. */
+static CHAR_INFO *gforth_win32_snapshot = NULL;
+static int gforth_win32_snapshot_size = 0;
+static int gforth_win32_snapshot_lines = 0; /* 0: no snapshot */
+static int gforth_win32_snapshot_columns = 0;
+static int gforth_win32_snapshot_rows = 0; /* of the window */
+static COORD gforth_win32_snapshot_cursor;
+
+static int gforth_win32_in_wezterm(void)
+{
+  const char *program = getenv("TERM_PROGRAM");
+  return program != NULL && strcmp(program, "WezTerm") == 0;
+}
+
+static int gforth_win32_line_length(const CHAR_INFO *line, int columns)
+{
+  while (columns > 0 && line[columns - 1].Char.UnicodeChar == L' ' &&
+	 !(line[columns - 1].Attributes & COMMON_LVB_TRAILING_BYTE))
+    columns--;
+  return columns;
+}
+
+static void gforth_win32_take_snapshot(void)
+{
+  HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+  CONSOLE_SCREEN_BUFFER_INFO info;
+  SMALL_RECT region;
+  COORD size, origin = {0, 0};
+  int lines, columns;
+
+  gforth_win32_snapshot_lines = 0;
+  if (!GetConsoleScreenBufferInfo(output, &info))
+    return;
+  lines = info.srWindow.Bottom - info.srWindow.Top; /* without the last line */
+  columns = info.srWindow.Right - info.srWindow.Left + 1;
+  if (lines + 1 != rows || columns != cols) /* a resize is going on */
+    return;
+  if (info.dwCursorPosition.Y - info.srWindow.Top >= lines - !gforth_win32_in_wezterm())
+    return;
+  if (lines * columns > gforth_win32_snapshot_size) {
+    CHAR_INFO *cells = realloc(gforth_win32_snapshot, lines * columns * sizeof(CHAR_INFO));
+    if (cells == NULL)
+      return;
+    gforth_win32_snapshot = cells;
+    gforth_win32_snapshot_size = lines * columns;
+  }
+  size.X = columns;
+  size.Y = lines;
+  region = info.srWindow;
+  region.Bottom--;
+  if (!ReadConsoleOutputW(output, gforth_win32_snapshot, size, origin, &region))
+    return;
+  gforth_win32_snapshot_cursor.X = info.dwCursorPosition.X - info.srWindow.Left;
+  gforth_win32_snapshot_cursor.Y = info.dwCursorPosition.Y - info.srWindow.Top;
+  while (lines > gforth_win32_snapshot_cursor.Y + 1 &&
+	 gforth_win32_line_length(gforth_win32_snapshot + (lines - 1) * columns, columns) == 0)
+    lines--;
+  if (lines >= rows - 1 && !gforth_win32_in_wezterm())
+    return;			/* no empty line */
+  gforth_win32_snapshot_rows = rows;
+  gforth_win32_snapshot_columns = columns;
+  gforth_win32_snapshot_lines = lines;
+}
+
+static int gforth_win32_put_attributes(char *to, WORD attributes)
+{
+  static const char ansi[] = "04261537"; /* the console has blue and red swapped */
+
+  attributes &= 0xff;
+  if (attributes == 7)
+    return sprintf(to, "\033[0m");
+  return sprintf(to, "\033[0;%s%c;%s%cm",
+		 attributes & FOREGROUND_INTENSITY ? "9" : "3", ansi[attributes & 7],
+		 attributes & BACKGROUND_INTENSITY ? "10" : "4", ansi[(attributes >> 4) & 7]);
+}
+
+/* ( -- f ) Write the snapshot for the current size; f is false if there is none.
+   status-line.fs calls this through lib-sym and call-c. */
+__declspec(dllexport)
+gforth_stackpointers gforth_win32_repaint(gforth_stackpointers x)
+{
+  CONSOLE_SCREEN_BUFFER_INFO info;
+  int columns = gforth_win32_snapshot_columns, lines = gforth_win32_snapshot_lines;
+  int new_lines, new_columns, line, first = 0, needed = 0, length;
+  UINT cp = GetConsoleOutputCP();
+  WORD attributes = 7;
+  char *text, *to;
+
+  gforth_win32_snapshot_lines = 0;
+  *--x.spx = 0;
+  if (lines == 0 ||
+      !GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info) ||
+      (text = malloc((size_t)lines * (columns + 1) * 24 + 64)) == NULL)
+    return x;
+  new_lines = info.srWindow.Bottom - info.srWindow.Top + 1;
+  new_columns = info.srWindow.Right - info.srWindow.Left + 1;
+  if (lines >= gforth_win32_snapshot_rows - 1 &&
+      new_lines > gforth_win32_snapshot_rows) {
+    /* the terminal shows earlier lines again; do not overwrite them */
+    free(text);
+    return x;
+  }
+
+  /* Leave out lines at the top if there is not enough room for all.  A line
+     without a space at its end continues in the next line. */
+  for (line = lines - 1; line >= 0; line--) {
+    int start = line, cells;
+    while (start > 0 &&
+	   gforth_win32_line_length(gforth_win32_snapshot + (start - 1) * columns, columns) == columns)
+      start--;
+    cells = (line - start) * columns +
+      gforth_win32_line_length(gforth_win32_snapshot + line * columns, columns);
+    if (line == gforth_win32_snapshot_cursor.Y && cells % new_columns == 0)
+      cells++;			/* room for the cursor */
+    needed += cells == 0 ? 1 : (cells + new_columns - 1) / new_columns;
+    if (needed > new_lines - 1) {
+      first = line + 1;
+      break;
+    }
+    line = start;
+  }
+  if (first > gforth_win32_snapshot_cursor.Y) {
+    free(text);
+    return x;
+  }
+
+  to = text + sprintf(text, "\033[0m\033[H\033[J");
+  for (line = first; line < lines; line++) {
+    const CHAR_INFO *cells = gforth_win32_snapshot + line * columns;
+    int column;
+    length = gforth_win32_line_length(cells, columns);
+    for (column = 0; column < length || (line == gforth_win32_snapshot_cursor.Y &&
+					 column <= gforth_win32_snapshot_cursor.X); column++) {
+      if (line == gforth_win32_snapshot_cursor.Y && column == gforth_win32_snapshot_cursor.X)
+	to += sprintf(to, "\0337"); /* save the cursor position */
+      if (column >= length) {
+	if (column < gforth_win32_snapshot_cursor.X)
+	  *to++ = ' ';
+	continue;
+      }
+      if (cells[column].Attributes & COMMON_LVB_TRAILING_BYTE)
+	continue;
+      if ((cells[column].Attributes & 0xff) != attributes) {
+	attributes = cells[column].Attributes & 0xff;
+	to += gforth_win32_put_attributes(to, attributes);
+      }
+      to += WideCharToMultiByte(cp, 0, &cells[column].Char.UnicodeChar, 1, to, 4, NULL, NULL);
+    }
+    if (line + 1 < lines && length < columns)
+      to += sprintf(to, "\r\n");
+  }
+  to += sprintf(to, "\0338\033[0m");
+  fwrite(text, 1, to - text, stdout);
+  fflush(stdout);
+  free(text);
+  *x.spx = -1;
+  return x;
+}
+
+/* Move the terminal's cursor to where the console has it; see sync-cursor in
+   status-line.fs, which calls this through lib-sym and call-c. */
+__declspec(dllexport)
+gforth_stackpointers gforth_win32_sync_cursor(gforth_stackpointers x)
+{
+  CONSOLE_SCREEN_BUFFER_INFO info;
+
+  if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) {
+    fprintf(stdout, "\033[%d;%dH",
+	    info.dwCursorPosition.Y - info.srWindow.Top + 1,
+	    info.dwCursorPosition.X - info.srWindow.Left + 1);
+    fflush(stdout);
+  }
+  return x;
+}
+
 /* Bytes of keys that have been taken from the console, but not from getkey.
    getkey reads key events, not bytes: the console keeps the rest of a
    multi-byte character to itself, where a wait for input does not see it. */
@@ -190,6 +403,7 @@ static int gforth_win32_get_key_byte(HANDLE input, Cell *result)
     handles[0] = input;
     if (gforth_win32_winch_event != NULL)
       handles[count++] = gforth_win32_winch_event;
+    gforth_win32_take_snapshot();
   }
   while (gforth_win32_key_byte_count == 0) {
     switch (WaitForMultipleObjects(count, handles, FALSE, INFINITE)) {
@@ -207,6 +421,7 @@ static int gforth_win32_get_key_byte(HANDLE input, Cell *result)
       return -1;
     }
   }
+  gforth_win32_snapshot_lines = 0; /* the program can change the screen now */
   *result = gforth_win32_key_bytes[gforth_win32_key_byte_next++];
   if (gforth_win32_key_byte_next == gforth_win32_key_byte_count)
     gforth_win32_key_byte_next = gforth_win32_key_byte_count = 0;

@@ -48,6 +48,7 @@ tque 3869(ちらつき)と 3870(数学関数)は完了している。
 .\test\windows\run-tests.ps1
 .\test\windows\check-advanced-image-runtime.ps1
 python test/windows/check-console-resize.py                    # 大きさの変更中のキー入力と表示
+python test/windows/check-japanese-input.py                    # 日本語の入力と編集
 ```
 
 - 更新時の `run-tests.ps1` の結果は、13 件中 12 件が合格、1 件が既知の失敗である。既知の失敗は `read-line` で、このフォークが LF CR も 1 つの改行として扱うために起きる。

@@ -374,17 +374,26 @@ here
 : set-encoding-utf-8 ( -- )
     utf-8 set-encoding ;
 
+e? os-type s" win32" str= [IF]
+    : win-utf-8-console ( -- )
+	\ the console has its own encoding; let the engine set it to UTF-8
+	s" gforth_win32_utf8_console" 0 lib-sym dup IF  call-c  ELSE  drop  THEN ;
+[THEN]
+
 : utf-8-cold ( -- )
     s" LC_ALL" getenv 2dup d0= IF  2drop
 	s" LC_CTYPE" getenv 2dup d0= IF  2drop
 	    s" LANG" getenv 2dup d0= IF  2drop
-		[ e? os-type s" cygwin" str= ] [IF]
-		    s" UTF-8" \ assume UTF-8 in Cygwin
+		[ e? os-type 2dup s" cygwin" str= -rot s" win32" str= or ] [IF]
+		    s" UTF-8" \ assume UTF-8 in Cygwin and on Windows
 		[ELSE]
 		    s" C"
 		[THEN] THEN THEN THEN
     2dup s" UTF-8" search >r 2drop s" utf8" search nip nip r> or
-    IF  utf-8  ELSE  fixed-width  THEN  set-encoding ;
+    IF  utf-8  ELSE  fixed-width  THEN  set-encoding
+    [ [DEFINED] win-utf-8-console ] [IF]
+	xc-vector @ utf-8 = IF  win-utf-8-console  THEN
+    [THEN] ;
 
 environment-wordlist set-current
 

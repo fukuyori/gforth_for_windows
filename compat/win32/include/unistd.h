@@ -110,15 +110,8 @@ static inline int setenv(const char *name, const char *value, int overwrite) {
   return _putenv_s(name, value);
 }
 
-static inline int wcwidth(wchar_t wc) {
-  if (wc == 0) {
-    return 0;
-  }
-  if (wc < 32 || (wc >= 0x7f && wc < 0xa0)) {
-    return -1;
-  }
-  return 1;
-}
+/* engine/wcwidth.c; int, because wchar_t has only 16 bits */
+int wcwidth(int ucs);
 
 static inline int gforth_mkdir_mode(const char *path, int mode) {
   (void)mode;

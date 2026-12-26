@@ -35,6 +35,9 @@ cell uvar setstring$ \ additional string at cursor for IME
 
 [IFDEF] status-screenw \ status-line.fs was loaded before
     ' screenw is status-screenw
+    :noname ( -- col down )
+	edit-curpos @ screenw @ /mod  edit-linew @ screenw @ / swap - 0 max ;
+    is status-edit-pos
 [THEN]
 
 Variable paste$ \ global paste buffer
@@ -285,6 +288,10 @@ Create redraw-out  here cell+ , output-methods# cells allot
     redraw$ $@len 1 and IF  s\" \e[?7h" redraw$ $+!  THEN
     redraw$ $@ type  redraw$ $free
     throw ;
+
+[IFDEF] status-at-once \ status-line.fs was loaded before
+    ' write-at-once is status-at-once
+[THEN]
 
 \ retype an edited line: this is generic, every word should use edit-update
 \ and nothing else to redraw the edited string
