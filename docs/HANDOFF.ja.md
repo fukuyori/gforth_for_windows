@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-作成日: 2026-12-25(コミット `f71cca0f` の時点)
+作成日: 2026-12-25、更新日: 2026-12-26(コミット `ee297e1e` までの内容)
 
 Gforth の Windows ネイティブ版フォーク(`fukuyori/gforth_for_windows`)の改修を、別の担当者やセッションが続けるための文書である。
 詳しい設計と計測値は [WINDOWS-IMPROVEMENT-PLAN.ja.md](WINDOWS-IMPROVEMENT-PLAN.ja.md)、使い方と制限は [WINDOWS-NATIVE.md](WINDOWS-NATIVE.md) にある。
@@ -9,20 +9,24 @@ Gforth の Windows ネイティブ版フォーク(`fukuyori/gforth_for_windows`)
 
 ```powershell
 git fetch; git status -sb; git log --oneline -5
-gh release list; git ls-remote --tags origin
+gh release list -R fukuyori/gforth_for_windows; git ls-remote --tags origin
+gh issue view 1 -R fukuyori/gforth_for_windows
 tque ls -r 3868 --tree
 ```
+
+`gh` は `-R` を付けないと本家(`forthy42/gforth`)を参照する。
 
 ## 1. 残っている作業
 
 | tque | 内容 | 状態と次の一手 |
 | --- | --- | --- |
 | 3872 | `-O2` 版の手動の対話確認 | Windows Terminal と WezTerm で、履歴の呼び出し、ステータスバー、ウィンドウの大きさの変更を確認する。手順は `.\test\windows\check-windows-interactive-release.ps1 -ManualChecklistOnly` で表示される。ちらつきは確認済み |
-| 3870 | 数学関数(issue #1) | 実装、プッシュ、issue へのコメントまで完了。tque は未完了のままで、題名と備考も方針変更前の「正しい丸め」「CORE-MATH」である。issue #1 は開いている。修正を含むリリースのあとで閉じることを提案済み |
 | 3871 | `c-library` 対応(計画 E) | 保留。C のライブラリを呼ぶ具体的な用途が出たら着手する |
 | なし | 次のリリース | 版番号は保守者が決める。決まったら [version-update-checklist.md](version-update-checklist.md) に従い、`CHANGELOG.md` に `c79df7c0`(1.0.2+fukuyori.4.0)より後の変更をまとめる |
+| なし | issue #1 を閉じる | 修正は `f71cca0f` で済み、結果もコメントした。修正を含むリリースのあとで閉じることを提案済み |
+| なし | `scripts/run-advanced.ps1` の置き場所 | 拡張版を起動するスクリプトで、ビルド用ではない。README で起動方法として案内しているので残した。移すかどうかは保守者が決める |
 
-計画書 §6 の「残りの作業」にある issue #1 への記入は、済んでいる。
+tque 3869(ちらつき)と 3870(数学関数)は完了している。
 
 ## 2. 今回の変更
 
@@ -34,6 +38,7 @@ tque ls -r 3868 --tree
 | `c860c713` | エンジンを `-O2` でコンパイル。`build-native.ps1 -Optimize O0` で以前の状態に戻せる |
 | `6710ce85` | 行編集とステータスバーの再描画を 1 回の書き出しにまとめ、ちらつきを抑えた |
 | `f71cca0f` | 数学関数を glibc 2.43 のソースに替え、オリジナル版と同じ結果にした |
+| `ee297e1e` | テスト、検査、診断用のスクリプトを `test/windows/` に移した。libm との照合プログラムとこの文書を追加 |
 
 ## 3. ビルドと検査
 
@@ -44,7 +49,7 @@ tque ls -r 3868 --tree
 .\test\windows\check-advanced-image-runtime.ps1
 ```
 
-- 作成時の `run-tests.ps1` の結果は、13 件中 12 件が合格、1 件が既知の失敗である。既知の失敗は `read-line` で、このフォークが LF CR も 1 つの改行として扱うために起きる。
+- 更新時の `run-tests.ps1` の結果は、13 件中 12 件が合格、1 件が既知の失敗である。既知の失敗は `read-line` で、このフォークが LF CR も 1 つの改行として扱うために起きる。
 - `probe-advanced-page-keys-console.ps1` は本物のコンソールが必要である。端末から直接実行するか、`Start-Process pwsh -WindowStyle Hidden` で起動する。
 - `probe-saccept-history-persistence.ps1` と `probe-reduced-interactive.ps1` は一時ファイルが衝突するので、同時に実行しない。
 
