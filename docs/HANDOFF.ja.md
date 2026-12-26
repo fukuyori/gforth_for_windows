@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-作成日: 2026-12-25、更新日: 2026-12-26(コミット `ee297e1e` までの内容)
+作成日: 2026-12-25、更新日: 2026-12-26(コミット `5cf4f891` までの内容)
 
 Gforth の Windows ネイティブ版フォーク(`fukuyori/gforth_for_windows`)の改修を、別の担当者やセッションが続けるための文書である。
 詳しい設計と計測値は [WINDOWS-IMPROVEMENT-PLAN.ja.md](WINDOWS-IMPROVEMENT-PLAN.ja.md)、使い方と制限は [WINDOWS-NATIVE.md](WINDOWS-NATIVE.md) にある。
@@ -10,20 +10,21 @@ Gforth の Windows ネイティブ版フォーク(`fukuyori/gforth_for_windows`)
 ```powershell
 git fetch; git status -sb; git log --oneline -5
 gh release list -R fukuyori/gforth_for_windows; git ls-remote --tags origin
-gh issue view 1 -R fukuyori/gforth_for_windows
-tque ls -r 3868 --tree
+gh issue view 2 -R fukuyori/gforth_for_windows
+tque ls -r 3868 --tree --all
 ```
 
 `gh` は `-R` を付けないと本家(`forthy42/gforth`)を参照する。
 
 ## 1. 残っている作業
 
-| tque | 内容 | 状態と次の一手 |
+| 管理 | 内容 | 状態と次の一手 |
 | --- | --- | --- |
-| 3871 | `c-library` 対応(計画 E) | 保留。C のライブラリを呼ぶ具体的な用途が出たら着手する |
+| issue #2 | `c-library` 対応(計画 E) | 未実装で保留。C のライブラリを呼ぶ具体的な用途が出たら着手する |
 | なし | `scripts/run-advanced.ps1` の置き場所 | 拡張版を起動するスクリプトで、ビルド用ではない。README で起動方法として案内しているので残した。移すかどうかは保守者が決める |
 
-tque 3869(ちらつき)と 3870(数学関数)は完了している。
+tque 3868 とその子タスク(3869〜3872)は、すべて完了している。3871(`c-library`)は、実装せずに issue #2 へ移した。
+新しい作業を始めるときは、親タスクを新しく作るか、3868 を未完了に戻す。
 
 ## 2. 今回の変更
 
@@ -38,6 +39,7 @@ tque 3869(ちらつき)と 3870(数学関数)は完了している。
 | `ee297e1e` | テスト、検査、診断用のスクリプトを `test/windows/` に移した。libm との照合プログラムとこの文書を追加 |
 | `90c56c23` | ウィンドウの大きさを変えると、キー入力と表示が失われる不具合を修正 |
 | `21f91778` | 日本語の入力と編集を修正(`LANG` などが未設定なら UTF-8 で動く)。大きさの変更後に画面を描き直す。`-O2` 版の手動の対話確認(tque 3872)は、これを含む版で保守者が行い完了した |
+| `5cf4f891` | 版番号を `1.0.2+fukuyori.4.1` に更新し、`CHANGELOG.md` に変更をまとめた |
 
 ## 3. ビルドと検査
 
@@ -76,4 +78,4 @@ python test/windows/check-japanese-input.py                    # 日本語の入
 
 - `FEXPM1` は、引数が毎回変わるとオリジナル版より 1 回あたり約 4 ns 遅い。関数単体の速度は同程度で、原因は特定していない。
 - `stuff.fs` の `derived-output:` は、`default-out` を元にすると出力の表を正しく複製できない。ちらつきの対策中に見つけた不具合で、修正していない。`write-at-once` では使わずに避けた。
-- Enter を押したときのステータスバーの消去と再表示、ウィンドウの大きさの変更は、複数の書き出しのままである。
+- Enter を押したときのステータスバーの消去と再表示は、複数の書き出しのままである。ウィンドウの大きさを変えたときは、画面の描き直しとバーの描き直しをそれぞれ 1 回で書き出す。

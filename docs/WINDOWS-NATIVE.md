@@ -586,6 +586,9 @@ In particular:
   line editor misplaces the cursor after an emoji
 - the math words give the same results as Gforth on x86-64 Linux with glibc
   2.43; other versions of glibc may differ in the last bit
+- `c-library` does not work: `end-c-library` calls `libtool`, which native
+  Windows does not have, and stops with `libtool compile failed` (issue #2);
+  `open-lib` works
 - some optional library-loading paths are still Unix-oriented
 - the installer packaging focuses on runtime use, not a full development tree
 
